@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SDSS G型星光谱分析器</title>
+    
+    <!-- 引入CSS库 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="https://cdn.plot.ly/plotly-2.24.1.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+    
+    <!-- 引入JS库 -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://code.jquery.com/jquery-3.6.4.min.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.24.1.min.js"></script>
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    
+    <style>
+        :root {
+            --primary-blue: #0066cc;
+            --secondary-blue: #3399ff;
+            --light-blue: #e6f2ff;
+            --dark-blue: #004d99;
+            --accent-blue: #66b3ff;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #ffffff;
+            color: var(--primary-blue);
+            line-height: 1.6;
+        }
+        
+        .navbar {
+            background: linear-gradient(135deg, var(--primary-blue), var(--dark-blue));
+            box-shadow: 0 2px 10px rgba(0,102,204,0.2);
+        }
+        
+        .card {
+            border: 1px solid var(--accent-blue);
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,102,204,0.1);
+            transition: transform 0.3s ease;
+            background-color: #ffffff;
+        }
+        
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,102,204,0.15);
+        }
+        
+        .card-header {
+            background-color: var(--light-blue);
+            border-bottom: 2px solid var(--secondary-blue);
+            color: var(--primary-blue);
+            font-weight: 600;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary-blue), var(--secondary-blue));
+            border: none;
+            border-radius: 5px;
+            padding: 8px 20px;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary:hover {
+            background: linear-gradient(135deg, var(--dark-blue), var(--primary-blue));
+            transform: translateY(-1px);
+            box-shadow: 0 4px 8px rgba(0,102,204,0.2);
+        }
+        
+        .table {
+            color: var(--primary-blue);
+        }
+        
+        .table-hover tbody tr:hover {
+            background-color: var(--light-blue);
+            cursor: pointer;
+        }
+        
+        .table-active {
+            background-color: var(--light-blue) !important;
+        }
+        
+        .spectrum-plot {
+            border: 1px solid var(--accent-blue);
+            border-radius: 8px;
+            padding: 15px;
+            background-color: #fafcff;
+        }
+        
+        .parameter-badge {
+            background-color: var(--light-blue);
+            color: var(--primary-blue);
+            border: 1px solid var(--accent-blue);
+            padding: 5px 10px;
+            border-radius: 20px;
+            margin: 2px;
+            display: inline-block;
+        }
+        
+        .anomaly-badge {
+            background-color: #fff0f0;
+            color: #cc0000;
+            border: 1px solid #ff6666;
+            padding: 5px 10px;
+            border-radius: 20px;
+            margin: 2px;
+            display: inline-block;
+        }
+        
+        .image-container {
+            border: 1px solid var(--accent-blue);
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 5px rgba(0,102,204,0.1);
+        }
+        
+        .image-container img {
+            width: 100%;
+            height: auto;
+            transition: transform 0.3s ease;
+        }
+        
+        .image-container img:hover {
+            transform: scale(1.02);
+        }
+        
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+            color: var(--secondary-blue);
+        }
+        
+        .loading i {
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .sidebar {
+            background-color: var(--light-blue);
+            border-right: 1px solid var(--accent-blue);
+            height: calc(100vh - 70px);
+            position: fixed;
+            overflow-y: auto;
+        }
+        
+        .main-content {
+            margin-left: 300px;
+            padding: 20px;
+        }
+        
+        @media (max-width: 992px) {
+            .sidebar {
+                position: static;
+                height: auto;
+            }
+            .main-content {
+                margin-left: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 导航栏 -->
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="#">
+                <i class="bi bi-stars me-2"></i>
+                SDSS G型星光谱分析器
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link active" href="#" id="home-tab">
+                            <i class="bi bi-house-door me-1"></i>主页
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#" id="upload-tab">
+                            <i class="bi bi-upload me-1"></i>上传数据
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#" id="analyze-tab">
+                            <i class="bi bi-graph-up me-1"></i>分析
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#" id="export-tab">
+                            <i class="bi bi-download me-1"></i>导出
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="https://www.sdss.org" target="_blank">
+                            <i class="bi bi-box-arrow-up-right me-1"></i>SDSS官网
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid">
+        <div class="row">
+            <!-- 侧边栏 -->
+            <div class="col-lg-3 col-xl-2 sidebar p-3">
+                <div class="mb-4">
+                    <h5 class="mb-3">
+                        <i class="bi bi-folder me-2"></i>数据文件
+                    </h5>
+                    <div class="card mb-3">
+                        <div class="card-body">
+                            <div class="input-group mb-3">
+                                <input type="file" class="form-control" id="fileInput" accept=".csv,.tsv">
+                                <button class="btn btn-primary" id="uploadBtn">
+                                    <i class="bi bi-upload"></i>
+                                </button>
+                            </div>
+                            <div id="fileInfo" class="small">
+                                请上传CSV/TSV文件
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <h5 class="mb-3">
+                        <i class="bi bi-filter me-2"></i>筛选选项
+                    </h5>
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <label class="form-label small">天体类型</label>
+                                <select class="form-select form-select-sm" id="filterClass">
+                                    <option value="all">全部</option>
+                                    <option value="G">G型星</option>
+                                    <option value="G0">G0</option>
+                                    <option value="G2">G2</option>
+                                    <option value="G5">G5</option>
+                                    <option value="G8">G8</option>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small">星等范围 (g)</label>
+                                <input type="range" class="form-range" id="magnitudeRange" min="10" max="20" step="0.1">
+                                <div class="d-flex justify-content-between small">
+                                    <span id="magMin">10.0</span>
+                                    <span id="magMax">20.0</span>
+                                </div>
+                            </div>
+                            <button class="btn btn-sm btn-outline-primary w-100" id="applyFilter">
+                                应用筛选
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <h5 class="mb-3">
+                        <i class="bi bi-sliders me-2"></i>谱线设置
+                    </h5>
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="form-check form-switch mb-2">
+                                <input class="form-check-input" type="checkbox" id="showLines" checked>
+                                <label class="form-check-label small" for="showLines">显示谱线</label>
+                            </div>
+                            <div id="lineColorsConfig">
+                                <!-- 动态生成谱线颜色配置 -->
+                            </div>
+                            <div class="mt-3">
+                                <button class="btn btn-sm btn-outline-primary w-100" data-bs-toggle="modal" data-bs-target="#addLineModal">
+                                    添加自定义谱线
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <h5 class="mb-3">
+                        <i class="bi bi-info-circle me-2"></i>当前目标
+                    </h5>
+                    <div class="card">
+                        <div class="card-body">
+                            <div id="currentTargetInfo" class="small">
+                                未选择目标
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 主内容区 -->
+            <div class="col-lg-9 col-xl-10 main-content">
+                <!-- 加载动画 -->
+                <div id="loading" class="loading">
+                    <i class="bi bi-arrow-clockwise fs-1"></i>
+                    <p class="mt-2">加载中...</p>
+                </div>
+
+                <!-- 主页内容 -->
+                <div id="home-content">
+                    <div class="row mb-4">
+                        <div class="col-12">
+                            <div class="card">
+                                <div class="card-header">
+                                    <i class="bi bi-speedometer2 me-2"></i>系统概览
+                                </div>
+                                <div class="card-body">
+                                    <div class="row text-center">
+                                        <div class="col-md-3 mb-3">
+                                            <div class="card bg-light">
+                                                <div class="card-body">
+                                                    <i class="bi bi-stars fs-1 text-primary"></i>
+                                                    <h3 id="totalTargets">0</h3>
+                                                    <p class="small">总目标数</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3 mb-3">
+                                            <div class="card bg-light">
+                                                <div class="card-body">
+                                                    <i class="bi bi-graph-up fs-1 text-success"></i>
+                                                    <h3 id="analyzedTargets">0</h3>
+                                                    <p class="small">已分析</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3 mb-3">
+                                            <div class="card bg-light">
+                                                <div class="card-body">
+                                                    <i class="bi bi-exclamation-triangle fs-1 text-warning"></i>
+                                                    <h3 id="anomalyCount">0</h3>
+                                                    <p class="small">异常天体</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3 mb-3">
+                                            <div class="card bg-light">
+                                                <div class="card-body">
+                                                    <i class="bi bi-bookmark-star fs-1 text-info"></i>
+                                                    <h3 id="bookmarkedCount">0</h3>
+                                                    <p class="small">已标记</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <!-- 数据表格 -->
+                        <div class="col-lg-6 mb-4">
+                            <div class="card h-100">
+                                <div class="card-header d-flex justify-content-between align-items-center">
+                                    <span><i class="bi bi-table me-2"></i>目标列表</span>
+                                    <div class="btn-group">
+                                        <button class="btn btn-sm btn-outline-primary" id="refreshTable">
+                                            <i class="bi bi-arrow-clockwise"></i>
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-primary" id="exportTable">
+                                            <i class="bi bi-download"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="card-body">
+                                    <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
+                                        <table class="table table-hover table-sm" id="targetTable">
+                                            <thead>
+                                                <tr>
+                                                    <th>#</th>
+                                                    <th>Plate</th>
+                                                    <th>MJD</th>
+                                                    <th>Fiber</th>
+                                                    <th>RA</th>
+                                                    <th>Dec</th>
+                                                    <th>Subclass</th>
+                                                    <th>g</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="targetTableBody">
+                                                <!-- 动态生成表格行 -->
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 光谱图 -->
+                        <div class="col-lg-6 mb-4">
+                            <div class="card h-100">
+                                <div class="card-header d-flex justify-content-between align-items-center">
+                                    <span><i class="bi bi-graph-up me-2"></i>光谱图</span>
+                                    <div class="btn-group">
+                                        <button class="btn btn-sm btn-outline-primary" id="downloadPlot">
+                                            <i class="bi bi-download"></i>
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-primary" id="fullscreenPlot">
+                                            <i class="bi bi-arrows-fullscreen"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="card-body">
+                                    <div id="spectrumPlot" class="spectrum-plot">
+                                        请选择一个目标查看光谱
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <!-- 物理参数 -->
+                        <div class="col-lg-6 mb-4">
+                            <div class="card h-100">
+                                <div class="card-header">
+                                    <i class="bi bi-calculator me-2"></i>物理参数
+                                </div>
+                                <div class="card-body">
+                                    <div id="physicalParameters">
+                                        <p class="text-muted">选择目标后自动计算</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 异常检测 -->
+                        <div class="col-lg-6 mb-4">
+                            <div class="card h-100">
+                                <div class="card-header">
+                                    <i class="bi bi-exclamation-triangle me-2"></i>异常检测
+                                </div>
+                                <div class="card-body">
+                                    <div id="anomalyDetection">
+                                        <p class="text-muted">暂无异常检测结果</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <!-- 天文图像 -->
+                        <div class="col-lg-12 mb-4">
+                            <div class="card">
+                                <div class="card-header">
+                                    <i class="bi bi-image me-2"></i>天文图像
+                                </div>
+                                <div class="card-body">
+                                    <div class="row">
+                                        <div class="col-md-6 mb-3">
+                                            <h6 class="text-center mb-2">SDSS 图像</h6>
+                                            <div class="image-container">
+                                                <img id="sdssImage" src="https://via.placeholder.com/512x512?text=SDSS+Image" 
+                                                     alt="SDSS Image" class="img-fluid">
+                                            </div>
+                                            <div class="text-center mt-2">
+                                                <a id="sdssLink" href="#" target="_blank" class="btn btn-sm btn-outline-primary">
+                                                    查看原始图像
+                                                </a>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6 mb-3">
+                                            <h6 class="text-center mb-2">PanSTARRS-1 图像</h6>
+                                            <div class="image-container">
+                                                <img id="panstarrsImage" src="https://via.placeholder.com/512x512?text=PanSTARRS+Image" 
+                                                     alt="PanSTARRS Image" class="img-fluid">
+                                            </div>
+                                            <div class="text-center mt-2">
+                                                <a id="panstarrsLink" href="#" target="_blank" class="btn btn-sm btn-outline-primary">
+                                                    查看原始图像
+                                                </a>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 模态框：添加自定义谱线 -->
+    <div class="modal fade" id="addLineModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">添加自定义谱线</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">波长 (Å)</label>
+                        <input type="number" class="form-control" id="customWavelength" step="0.1" min="3000" max="10000">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">标签</label>
+                        <input type="text" class="form-control" id="customLabel" placeholder="例如: Fe I 5000">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">元素</label>
+                        <input type="text" class="form-control" id="customElement" placeholder="例如: Fe">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">颜色</label>
+                        <input type="color" class="form-control form-control-color" id="customColor" value="#ff0000">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" id="saveCustomLine">保存</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 模态框：目标详情 -->
+    <div class="modal fade" id="targetDetailModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">目标详情</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="targetDetailContent">
+                        <!-- 动态加载目标详情 -->
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary" id="bookmarkTarget">
+                        <i class="bi bi-bookmark"></i> 标记
+                    </button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 底部信息 -->
+    <footer class="bg-light py-3 mt-4 border-top">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-6">
+                    <p class="mb-0 text-muted small">
+                        <i class="bi bi-info-circle me-1"></i>
+                        SDSS G型星光谱分析器 v1.0 | 基于SDSS DR16数据
+                    </p>
+                </div>
+                <div class="col-md-6 text-md-end">
+                    <p class="mb-0 text-muted small">
+                        <i class="bi bi-github me-1"></i>
+                        数据处理中... <span id="processingStatus">就绪</span>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // 应用状态管理
+        const AppState = {
+            currentData: null,
+            currentTarget: null,
+            spectralLines: [],
+            bookmarkedTargets: new Set(),
+            filterSettings: {}
+        };
+
+        // 初始化应用
+        $(document).ready(function() {
+            initApplication();
+            setupEventListeners();
+            loadDefaultSettings();
+        });
+
+        function initApplication() {
+            console.log('SDSS G型星光谱分析器初始化...');
+            updateStatus('就绪');
+        }
+
+        function setupEventListeners() {
+            // 文件上传
+            $('#uploadBtn').click(uploadFile);
+            $('#fileInput').change(uploadFile);
+            
+            // 表格交互
+            $(document).on('click', '#targetTableBody tr', function() {
+                const index = $(this).data('index');
+                if (index !== undefined) {
+                    selectTarget(index);
+                }
+            });
+            
+            // 筛选应用
+            $('#applyFilter').click(applyFilters);
+            $('#magnitudeRange').on('input', function() {
+                $('#magMin').text($(this).val());
+            });
+            
+            // 谱线设置
+            $('#showLines').change(toggleSpectralLines);
+            $('#saveCustomLine').click(addCustomSpectralLine);
+            
+            // 图像相关
+            $('#downloadPlot').click(downloadSpectrumPlot);
+            $('#fullscreenPlot').click(fullscreenSpectrumPlot);
+            
+            // 导出功能
+            $('#exportTable').click(exportData);
+            
+            // 标记功能
+            $('#bookmarkTarget').click(bookmarkCurrentTarget);
+            
+            // 标签页切换
+            $('[id$="-tab"]').click(function(e) {
+                e.preventDefault();
+                const tabId = $(this).attr('id').replace('-tab', '');
+                showTab(tabId);
+            });
+        }
+
+        function showLoading(show = true) {
+            $('#loading').toggle(show);
+            $('#home-content').toggle(!show);
+        }
+
+        function updateStatus(message) {
+            $('#processingStatus').text(message).fadeIn();
+            setTimeout(() => $('#processingStatus').fadeOut(), 2000);
+        }
+
+        async function uploadFile() {
+            const fileInput = $('#fileInput')[0];
+            if (!fileInput.files.length) {
+                alert('请选择文件');
+                return;
+            }
+            
+            const file = fileInput.files[0];
+            const formData = new FormData();
+            formData.append('file', file);
+            
+            showLoading(true);
+            updateStatus('上传文件中...');
+            
+            try {
+                const response = await fetch('/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    AppState.currentData = data.data;
+                    updateUIAfterUpload();
+                    updateStatus('文件上传成功');
+                } else {
+                    alert('上传失败: ' + data.error);
+                    updateStatus('上传失败');
+                }
+            } catch (error) {
+                alert('网络错误: ' + error.message);
+                updateStatus('网络错误');
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        function updateUIAfterUpload() {
+            if (!AppState.currentData) return;
+            
+            // 更新统计信息
+            $('#totalTargets').text(AppState.currentData.total_targets);
+            
+            // 填充表格
+            populateTargetTable();
+            
+            // 更新文件信息
+            $('#fileInfo').html(`
+                <strong>${AppState.currentData.filename}</strong><br>
+                ${AppState.currentData.total_targets} 个目标<br>
+                ${AppState.currentData.columns.length} 个属性
+            `);
+        }
+
+        function populateTargetTable() {
+            const tbody = $('#targetTableBody');
+            tbody.empty();
+            
+            if (!AppState.currentData?.data) return;
+            
+            AppState.currentData.data.forEach((target, index) => {
+                const row = `
+                    <tr data-index="${index}" class="${index === AppState.currentTarget?.index ? 'table-active' : ''}">
+                        <td>${index + 1}</td>
+                        <td>${target.plate || ''}</td>
+                        <td>${target.mjd || ''}</td>
+                        <td>${target.fiberid || ''}</td>
+                        <td>${parseFloat(target.ra).toFixed(4)}</td>
+                        <td>${parseFloat(target.dec).toFixed(4)}</td>
+                        <td>${target.subclass || ''}</td>
+                        <td>${parseFloat(target.g).toFixed(2)}</td>
+                    </tr>
+                `;
+                tbody.append(row);
+            });
+        }
+
+        async function selectTarget(index) {
+            showLoading(true);
+            updateStatus('加载目标数据...');
+            
+            try {
+                // 获取目标基本信息
+                const response = await fetch(`/get_target/${index}?filename=${AppState.currentData.filename}`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    AppState.currentTarget = data.target;
+                    AppState.currentTarget.index = index;
+                    
+                    // 更新表格选中状态
+                    $('#targetTableBody tr').removeClass('table-active');
+                    $(`#targetTableBody tr[data-index="${index}"]`).addClass('table-active');
+                    
+                    // 更新当前目标信息
+                    updateCurrentTargetInfo();
+                    
+                    // 加载光谱
+                    await loadSpectrum();
+                    
+                    // 加载天文图像
+                    await loadAstroImages();
+                    
+                    // 分析光谱
+                    await analyzeSpectrum();
+                    
+                    updateStatus('目标加载完成');
+                }
+            } catch (error) {
+                alert('加载目标失败: ' + error.message);
+                updateStatus('加载失败');
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        function updateCurrentTargetInfo() {
+            const target = AppState.currentTarget;
+            if (!target) return;
+            
+            $('#currentTargetInfo').html(`
+                <strong>目标 #${target.index + 1}</strong><br>
+                <small>
+                    RA: ${parseFloat(target.ra).toFixed(4)}°<br>
+                    Dec: ${parseFloat(target.dec).toFixed(4)}°<br>
+                    类型: ${target.subclass || '未知'}<br>
+                    星等: g=${parseFloat(target.g).toFixed(2)}
+                </small>
+            `);
+        }
+
+        async function loadSpectrum() {
+            if (!AppState.currentTarget) return;
+            
+            const { plate, mjd, fiberid } = AppState.currentTarget;
+            
+            try {
+                const response = await fetch(`/get_spectrum?plate=${plate}&mjd=${mjd}&fiberid=${fiberid}`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    AppState.currentSpectrum = data.spectrum;
+                    plotSpectrum();
+                }
+            } catch (error) {
+                console.error('加载光谱失败:', error);
+            }
+        }
+
+        function plotSpectrum() {
+            if (!AppState.currentSpectrum) return;
+            
+            const plotData = {
+                wavelength: AppState.currentSpectrum.wavelength,
+                flux: AppState.currentSpectrum.flux,
+                spectral_lines: AppState.spectralLines,
+                show_lines: $('#showLines').prop('checked'),
+                custom_lines: AppState.customLines || []
+            };
+            
+            fetch('/plot', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(plotData)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    Plotly.newPlot('spectrumPlot', data.plot);
+                }
+            });
+        }
+
+        async function loadAstroImages() {
+            if (!AppState.currentTarget) return;
+            
+            const { ra, dec } = AppState.currentTarget;
+            
+            try {
+                const response = await fetch(`/get_images?ra=${ra}&dec=${dec}`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    $('#sdssImage').attr('src', data.sdss_url);
+                    $('#panstarrsImage').attr('src', data.panstarrs_url);
+                    $('#sdssLink').attr('href', data.sdss_url);
+                    $('#panstarrsLink').attr('href', data.panstarrs_url);
+                }
+            } catch (error) {
+                console.error('加载天文图像失败:', error);
+            }
+        }
+
+        async function analyzeSpectrum() {
+            if (!AppState.currentSpectrum || !AppState.currentTarget) return;
+            
+            const analysisData = {
+                wavelength: AppState.currentSpectrum.wavelength,
+                flux: AppState.currentSpectrum.flux,
+                target_info: AppState.currentTarget,
+                all_data: AppState.currentData?.data || []
+            };
+            
+            try {
+                const response = await fetch('/analyze', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(analysisData)
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    displayPhysicalParameters(data.parameters);
+                    displayAnomalies(data.anomalies);
+                }
+            } catch (error) {
+                console.error('光谱分析失败:', error);
+            }
+        }
+
+        function displayPhysicalParameters(params) {
+            const container = $('#physicalParameters');
+            let html = '<div class="row">';
+            
+            for (const [key, value] of Object.entries(params)) {
+                let displayValue = typeof value === 'number' ? value.toFixed(4) : value;
+                let label = key;
+                
+                // 美化标签
+                const labelMap = {
+                    'redshift': '红移 (z)',
+                    'radial_velocity': '径向速度 (km/s)',
+                    'log_g': '表面重力 log g',
+                    'luminosity_class': '光度等级',
+                    'fe_h': '金属丰度 [Fe/H]',
+                    'teff': '有效温度 (K)',
+                    'snr': '信噪比'
+                };
+                
+                if (labelMap[key]) {
+                    label = labelMap[key];
+                }
+                
+                html += `
+                    <div class="col-6 mb-2">
+                        <div class="parameter-badge">
+                            <strong>${label}:</strong> ${displayValue}
+                        </div>
+                    </div>
+                `;
+            }
+            
+            html += '</div>';
+            container.html(html);
+            
+            // 更新已分析计数
+            $('#analyzedTargets').text(parseInt($('#analyzedTargets').text()) + 1);
+        }
+
+        function displayAnomalies(anomalies) {
+            const container = $('#anomalyDetection');
+            
+            if (!anomalies || anomalies.length === 0) {
+                container.html('<p class="text-success"><i class="bi bi-check-circle me-1"></i>未检测到异常</p>');
+                return;
+            }
+            
+            let html = '<div class="row">';
+            anomalies.forEach(anomaly => {
+                html += `
+                    <div class="col-12 mb-2">
+                        <div class="anomaly-badge">
+                            <i class="bi bi-exclamation-triangle me-1"></i>
+                            ${anomaly.message}
+                        </div>
+                    </div>
+                `;
+            });
+            html += '</div>';
+            
+            container.html(html);
+            
+            // 更新异常计数
+            $('#anomalyCount').text(anomalies.length);
+        }
+
+        function applyFilters() {
+            // 实现筛选逻辑
+            updateStatus('应用筛选中...');
+            // 这里可以添加具体的筛选代码
+        }
+
+        function toggleSpectralLines() {
+            if (AppState.currentSpectrum) {
+                plotSpectrum();
+            }
+        }
+
+        function addCustomSpectralLine() {
+            const wavelength = $('#customWavelength').val();
+            const label = $('#customLabel').val();
+            const element = $('#customElement').val();
+            const color = $('#customColor').val();
+            
+            if (!wavelength || !label) {
+                alert('请填写波长和标签');
+                return;
+            }
+            
+            if (!AppState.customLines) {
+                AppState.customLines = [];
+            }
+            
+            AppState.customLines.push({
+                wavelength: parseFloat(wavelength),
+                label: label,
+                element: element,
+                color: color,
+                show: true
+            });
+            
+            $('#addLineModal').modal('hide');
+            
+            // 清空表单
+            $('#customWavelength').val('');
+            $('#customLabel').val('');
+            $('#customElement').val('');
+            $('#customColor').val('#ff0000');
+            
+            if (AppState.currentSpectrum) {
+                plotSpectrum();
+            }
+        }
+
+        function downloadSpectrumPlot() {
+            // 实现下载功能
+            updateStatus('下载图表...');
+        }
+
+        function fullscreenSpectrumPlot() {
+            // 实现全屏功能
+            updateStatus('全屏显示...');
+        }
+
+        function exportData() {
+            if (!AppState.currentData) {
+                alert('请先上传数据');
+                return;
+            }
+            
+            const format = confirm('导出为JSON格式? (确定=JSON, 取消=CSV)') ? 'json' : 'csv';
+            window.open(`/export/${format}?filename=${AppState.currentData.filename}`, '_blank');
+        }
+
+        function bookmarkCurrentTarget() {
+            if (!AppState.currentTarget) return;
+            
+            const targetId = `${AppState.currentTarget.plate}-${AppState.currentTarget.mjd}-${AppState.currentTarget.fiberid}`;
+            
+            if (AppState.bookmarkedTargets.has(targetId)) {
+                AppState.bookmarkedTargets.delete(targetId);
+                $('#bookmarkTarget').html('<i class="bi bi-bookmark"></i> 标记');
+                updateStatus('已取消标记');
+            } else {
+                AppState.bookmarkedTargets.add(targetId);
+                $('#bookmarkTarget').html('<i class="bi bi-bookmark-fill"></i> 已标记');
+                updateStatus('目标已标记');
+            }
+            
+            // 更新标记计数
+            $('#bookmarkedCount').text(AppState.bookmarkedTargets.size);
+        }
+
+        function showTab(tabId) {
+            // 实现标签页切换
+            $('[id$="-tab"]').removeClass('active');
+            $(`#${tabId}-tab`).addClass('active');
+            updateStatus(`切换到${tabId}标签`);
+        }
+
+        function loadDefaultSettings() {
+            // 加载默认谱线设置
+            fetch('/plot', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    wavelength: [4000, 8000],
+                    flux: [0, 1],
+                    get_defaults: true
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.spectral_lines) {
+                    AppState.spectralLines = data.spectral_lines;
+                }
+                if (data.line_colors) {
+                    updateLineColorsConfig(data.line_colors);
+                }
+            });
+        }
+
+        function updateLineColorsConfig(lineColors) {
+            const container = $('#lineColorsConfig');
+            let html = '';
+            
+            for (const [element, color] of Object.entries(lineColors)) {
+                html += `
+                    <div class="row align-items-center mb-2">
+                        <div class="col-6">
+                            <label class="form-label small mb-0">${element}</label>
+                        </div>
+                        <div class="col-6">
+                            <input type="color" class="form-control form-control-color" 
+                                   data-element="${element}" value="${color}">
+                        </div>
+                    </div>
+                `;
+            }
+            
+            container.html(html);
+            
+            // 添加颜色变更监听
+            container.find('input[type="color"]').change(function() {
+                const element = $(this).data('element');
+                const color = $(this).val();
+                
+                if (AppState.spectralLines) {
+                    AppState.spectralLines.forEach(line => {
+                        if (line.element === element) {
+                            line.color = color;
+                        }
+                    });
+                }
+                
+                if (AppState.currentSpectrum) {
+                    plotSpectrum();
+                }
+            });
+        }
+    </script>
+</body>
+</html>
