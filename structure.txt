@@ -1,0 +1,14 @@
+sdss_gstar_analyzer/
+├── app.py                    # Flask主应用
+├── requirements.txt         # 依赖库
+├── config.py               # 配置文件
+├── static/
+│   ├── css/
+│   │   └── style.css       # 样式文件
+│   └── js/
+│       └── main.js         # 交互脚本
+├── templates/
+│   └── index.html          # 主页面模板
+├── data/
+│   └── uploaded/           # 上传文件目录
+└── fits_cache/             # FITS文件缓存
